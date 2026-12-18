@@ -63,3 +63,13 @@ def test_api_key_is_masked():
     )
 
     assert "example-test-secret" not in repr(settings)
+
+def test_absolute_chroma_path_is_preserved(tmp_path):
+    absolute_path = tmp_path / "chroma"
+
+    settings = Settings(
+        _env_file=None,
+        chroma_db_dir=absolute_path,
+    )
+
+    assert settings.chroma_db_dir == absolute_path

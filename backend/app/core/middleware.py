@@ -24,7 +24,9 @@ async def request_logging_middleware(
     try:
         response = await call_next(request)
 
-    except Exception as exc:
+        # Catch unexpected application errors at the HTTP boundary.
+    # Return a safe response without exposing internal exception details.
+    except Exception as exc:  # noqa: BLE001
         error_type = type(exc).__name__
 
         response = JSONResponse(
