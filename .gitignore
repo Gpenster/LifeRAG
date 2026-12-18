@@ -5,3 +5,51 @@ implementation/__pycache__/
 *.pyc
 .DS_Store 
 __pycache__/
+# Environment variables and secrets
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.toml
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+
+# Local application data
+/data/
+/backend/data/
+/backups/
+*.sqlite3
+*.sqlite3-journal
+
+# Logs
+*.log
+logs/
+
+# Local operating system files
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local editor configuration
+.idea/
+.vscode/
