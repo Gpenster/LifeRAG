@@ -5,7 +5,6 @@ from fastapi import APIRouter
 from app.rag.answer import answer_question
 from app.schemas.chat import ChatRequest, ChatResponse, Source
 
-
 router = APIRouter(
     prefix="/chat",
     tags=["Chat"],

@@ -64,6 +64,7 @@ def test_api_key_is_masked():
 
     assert "example-test-secret" not in repr(settings)
 
+
 def test_absolute_chroma_path_is_preserved(tmp_path):
     absolute_path = tmp_path / "chroma"
 

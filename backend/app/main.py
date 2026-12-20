@@ -1,10 +1,10 @@
 from fastapi import FastAPI
 
+from app.api.chat import router as chat_router
 from app.api.health import router as health_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.middleware import request_logging_middleware
-from app.api.chat import router as chat_router
 
 logger = configure_logging()
 

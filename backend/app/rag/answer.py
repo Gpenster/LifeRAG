@@ -1,18 +1,18 @@
 import logging
 from functools import lru_cache
-from app.core.config import settings
 from typing import Any
 
 from langchain_chroma import Chroma
+from langchain_core.messages import (
+    AIMessage,
+    HumanMessage,
+    SystemMessage,
+)
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import (
-    SystemMessage,
-    HumanMessage,
-    AIMessage,
-)
 from pydantic import BaseModel, Field
 
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +190,7 @@ Return only the rewritten query, with no explanation.
 # Vector store
 # ============================================================
 
+
 @lru_cache(maxsize=1)
 def get_vectorstore() -> Chroma:
     if not (settings.chroma_db_dir / "chroma.sqlite3").is_file():
@@ -216,6 +217,7 @@ def get_vectorstore() -> Chroma:
 # LLM
 # ============================================================
 
+
 # temperature=0 was actively suppressing the personality (flat,
 # maximally deterministic phrasing). Factual grounding is enforced by the
 # system prompt's context-only rules, not by temperature, so a moderate
@@ -237,9 +239,7 @@ def get_llm(temperature: float = 0.6) -> ChatOpenAI:
 class CitedAnswer(BaseModel):
     """Structured reply: the answer plus the documents it relies on."""
 
-    answer: str = Field(
-        description="The reply to the visitor, in Markdown."
-    )
+    answer: str = Field(description="The reply to the visitor, in Markdown.")
     sources: list[int] = Field(
         description=(
             "Numbers N of the [Document N] blocks the answer actually "
@@ -251,6 +251,7 @@ class CitedAnswer(BaseModel):
 # ============================================================
 # Context formatting
 # ============================================================
+
 
 def format_context(
     docs: list[Any],
@@ -286,9 +287,7 @@ def format_context(
         else:
             display_page = page
 
-        document_text = (
-            doc.page_content.strip()
-        )
+        document_text = doc.page_content.strip()
 
         parts.append(
             f"[Document {i}]\n"
@@ -305,36 +304,28 @@ def format_context(
 # References
 # ============================================================
 
+
 def build_references(
-    docs_with_scores: list[
-        tuple[Any, float]
-    ],
+    docs_with_scores: list[tuple[Any, float]],
 ) -> list[dict]:
 
     references = []
     seen = set()
 
     for doc, score in docs_with_scores:
-
         source_file = doc.metadata.get(
             "source_file",
             "Unknown file",
         )
 
-        page = doc.metadata.get(
-            "page"
-        )
+        page = doc.metadata.get("page")
 
         source = doc.metadata.get(
             "source",
             "",
         )
 
-        snippet = (
-            doc.page_content
-            .strip()
-            .replace("\n", " ")[:220]
-        )
+        snippet = doc.page_content.strip().replace("\n", " ")[:220]
 
         key = (
             source_file,
@@ -350,11 +341,7 @@ def build_references(
         references.append(
             {
                 "source_file": source_file,
-                "page": (
-                    page + 1
-                    if isinstance(page, int)
-                    else page
-                ),
+                "page": (page + 1 if isinstance(page, int) else page),
                 "source": source,
                 "score": round(
                     float(score),
@@ -371,6 +358,7 @@ def build_references(
 # Conversation history
 # ============================================================
 
+
 def build_history_messages(
     history: list[dict] | None,
 ) -> list[Any]:
@@ -381,9 +369,7 @@ def build_history_messages(
     messages: list[Any] = []
 
     for item in history:
-
         if isinstance(item, dict):
-
             role = item.get("role")
             content = item.get(
                 "content",
@@ -394,18 +380,10 @@ def build_history_messages(
                 continue
 
             if role == "user":
-                messages.append(
-                    HumanMessage(
-                        content=content
-                    )
-                )
+                messages.append(HumanMessage(content=content))
 
             elif role == "assistant":
-                messages.append(
-                    AIMessage(
-                        content=content
-                    )
-                )
+                messages.append(AIMessage(content=content))
 
             continue
 
@@ -419,29 +397,13 @@ def build_history_messages(
         ):
             user_content = item[0]
 
-            assistant_content = (
-                item[1]
-                if len(item) > 1
-                else None
-            )
+            assistant_content = item[1] if len(item) > 1 else None
 
             if user_content:
-                messages.append(
-                    HumanMessage(
-                        content=str(
-                            user_content
-                        )
-                    )
-                )
+                messages.append(HumanMessage(content=str(user_content)))
 
             if assistant_content:
-                messages.append(
-                    AIMessage(
-                        content=str(
-                            assistant_content
-                        )
-                    )
-                )
+                messages.append(AIMessage(content=str(assistant_content)))
 
     return messages
 
@@ -449,6 +411,7 @@ def build_history_messages(
 # ============================================================
 # Search query
 # ============================================================
+
 
 def build_search_query(
     question: str,
@@ -469,11 +432,7 @@ def build_search_query(
     transcript = []
 
     for message in history_messages[-HISTORY_MESSAGES_FOR_SEARCH:]:
-        speaker = (
-            "Visitor"
-            if isinstance(message, HumanMessage)
-            else "Assistant"
-        )
+        speaker = "Visitor" if isinstance(message, HumanMessage) else "Assistant"
         content = str(message.content)[:HISTORY_CHARS_PER_MESSAGE]
         transcript.append(f"{speaker}: {content}")
 
@@ -499,6 +458,7 @@ def build_search_query(
 # Answer generation
 # ============================================================
 
+
 def answer_question(
     question: str,
     history=None,
@@ -521,9 +481,7 @@ def answer_question(
     # Retrieve documents
     # --------------------------------------------------------
 
-    history_messages = build_history_messages(
-        history
-    )
+    history_messages = build_history_messages(history)
 
     search_query = build_search_query(
         question,
@@ -532,69 +490,47 @@ def answer_question(
 
     vectorstore = get_vectorstore()
 
-    docs_with_scores = (
-        vectorstore
-        .similarity_search_with_relevance_scores(
-            search_query,
-            k=TOP_K,
-        )
+    docs_with_scores = vectorstore.similarity_search_with_relevance_scores(
+        search_query,
+        k=TOP_K,
     )
 
-    docs = [
-        doc
-        for doc, _ in docs_with_scores
-    ]
+    docs = [doc for doc, _ in docs_with_scores]
 
     # --------------------------------------------------------
     # Prepare context
     # --------------------------------------------------------
 
-    context = format_context(
-        docs
-    )
+    context = format_context(docs)
 
     # --------------------------------------------------------
     # Personality
     # --------------------------------------------------------
 
-    effective_personality = (
-        personality.strip()
-        if personality
-        else DEFAULT_PERSONALITY.strip()
-    )
+    effective_personality = personality.strip() if personality else DEFAULT_PERSONALITY.strip()
 
     # --------------------------------------------------------
     # System prompt
     # --------------------------------------------------------
 
-    system_prompt = (
-        SYSTEM_PROMPT_TEMPLATE.format(
-            context=context,
-            personality=(
-                effective_personality
-            ),
-        )
+    system_prompt = SYSTEM_PROMPT_TEMPLATE.format(
+        context=context,
+        personality=(effective_personality),
     )
 
     # --------------------------------------------------------
     # Generate answer
     # --------------------------------------------------------
 
-    llm = get_llm().with_structured_output(
-        CitedAnswer
-    )
+    llm = get_llm().with_structured_output(CitedAnswer)
 
     response = llm.invoke(
         [
-            SystemMessage(
-                content=system_prompt
-            ),
+            SystemMessage(content=system_prompt),
         ]
         + history_messages
         + [
-            HumanMessage(
-                content=question
-            ),
+            HumanMessage(content=question),
         ]
     )
 
@@ -604,18 +540,9 @@ def answer_question(
 
     # Document numbers are 1-based, matching format_context(). Invalid or
     # repeated numbers are ignored rather than trusted.
-    cited_indexes = sorted(
-        {
-            number - 1
-            for number in response.sources
-            if 1 <= number <= len(docs)
-        }
-    )
+    cited_indexes = sorted({number - 1 for number in response.sources if 1 <= number <= len(docs)})
 
-    cited_docs_with_scores = [
-        docs_with_scores[index]
-        for index in cited_indexes
-    ]
+    cited_docs_with_scores = [docs_with_scores[index] for index in cited_indexes]
 
     # --------------------------------------------------------
     # Return result
@@ -625,15 +552,8 @@ def answer_question(
         "answer": response.answer,
         # Only the documents the answer cites, so the Sources panel
         # matches the answer rather than every retrieved chunk.
-        "context": [
-            doc
-            for doc, _ in cited_docs_with_scores
-        ],
+        "context": [doc for doc, _ in cited_docs_with_scores],
         "retrieved": docs,
         "search_query": search_query,
-        "references": (
-            build_references(
-                cited_docs_with_scores
-            )
-        ),
+        "references": (build_references(cited_docs_with_scores)),
     }
