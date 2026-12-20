@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { askQuestion } from './api'
+import { askQuestion, submitFeedback } from './api'
 import type { Source } from './api'
 
 interface Message {
@@ -9,6 +9,8 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   sources?: Source[]
+  interactionId?: string | null
+  rating?: 1 | -1
 }
 
 const suggestions = [
@@ -23,27 +25,41 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [sessionToken, setSessionToken] = useState<string | null>(null)
+  const [storageConsent, setStorageConsent] = useState(false)
+  const [savingFeedback, setSavingFeedback] = useState(false)
 
   async function submitQuestion(text: string) {
     const message = text.trim()
 
     if (!message || loading) return
 
+    const history = messages.slice(-6).map((item) => ({
+      role: item.role,
+      content: item.content.slice(0, 4000),
+    }))
+
+    const userMessage: Message = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: message,
+    }
+
     setError('')
     setLoading(true)
     setQuestion('')
 
-    setMessages((previous) => [
-      ...previous,
-      {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: message,
-      },
-    ])
+    setMessages((previous) => [...previous, userMessage])
 
     try {
-      const response = await askQuestion(message)
+      const response = await askQuestion(
+        message,
+        history,
+        sessionToken,
+        storageConsent,
+      )
+
+      setSessionToken(response.session_token)
 
       setMessages((previous) => [
         ...previous,
@@ -52,10 +68,15 @@ function App() {
           role: 'assistant',
           content: response.answer,
           sources: response.sources,
+          interactionId: response.interaction_id,
         },
       ])
     } catch (err) {
       setQuestion(message)
+
+      setMessages((previous) =>
+        previous.filter((item) => item.id !== userMessage.id),
+      )
 
       setError(
         err instanceof Error
@@ -65,7 +86,7 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }
+  } 
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -76,7 +97,43 @@ function App() {
     setMessages([])
     setQuestion('')
     setError('')
-  }
+    setSessionToken(null)
+    setStorageConsent(false)
+  } 
+
+  async function handleFeedback(
+      interactionId: string,
+      rating: 1 | -1,
+    ) {
+      if (!sessionToken || savingFeedback) return
+
+      setSavingFeedback(true)
+      setError('')
+
+      try {
+        await submitFeedback(
+          interactionId,
+          sessionToken,
+          rating,
+        )
+
+        setMessages((previous) =>
+          previous.map((message) =>
+            message.interactionId === interactionId
+              ? { ...message, rating }
+              : message,
+          ),
+        )
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to save feedback.',
+        )
+      } finally {
+        setSavingFeedback(false)
+      }
+    }
 
   return (
     <main className="page">
@@ -170,6 +227,42 @@ function App() {
                   </ul>
                 </details>
               )}
+              {message.role === 'assistant' &&
+                message.interactionId &&
+                sessionToken && (
+                  <div className="feedback">
+                    <span>
+                      {message.rating
+                        ? 'Thanks for your feedback'
+                        : 'Was this helpful?'}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={savingFeedback}
+                      aria-label="Helpful"
+                      aria-pressed={message.rating === 1}
+                      onClick={() =>
+                        void handleFeedback(message.interactionId!, 1)
+                      }
+                    >
+                      👍
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={savingFeedback}
+                      aria-label="Unhelpful"
+                      aria-pressed={message.rating === -1}
+                      onClick={() =>
+                        void handleFeedback(message.interactionId!, -1)
+                      }
+                    >
+                      👎
+                    </button>
+                  </div>
+                )}
+
             </article>
           ))}
 

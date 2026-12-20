@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     mock_chat: bool = False
     database_enabled: bool = False
 
+    session_secret: SecretStr | None = None
+
     @field_validator("chroma_db_dir", "knowledge_base_dir")
     @classmethod
     def resolve_project_paths(cls, value: Path) -> Path:

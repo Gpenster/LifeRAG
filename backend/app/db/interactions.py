@@ -1,10 +1,16 @@
 from functools import lru_cache
 from uuid import UUID
 
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Engine
 
 from app.db.connection import create_database_engine
-from app.db.models import interactions, sessions
+from app.db.models import feedback, interactions, sessions
+
+
+class SessionNotFoundError(Exception):
+    pass
 
 
 @lru_cache(maxsize=1)
@@ -21,18 +27,31 @@ def save_interaction(
     latency_ms: int,
     sources: list[dict],
     storage_consent: bool,
+    session_id: UUID | None = None,
 ) -> tuple[UUID, UUID]:
 
     engine = get_engine()
 
     with engine.begin() as connection:
-        session_id = connection.execute(
-            sessions.insert()
-            .values(
-                storage_consent=storage_consent,
-            )
-            .returning(sessions.c.session_id)
-        ).scalar_one()
+        if session_id is None:
+            session_id = connection.execute(
+                sessions.insert()
+                .values(storage_consent=storage_consent)
+                .returning(sessions.c.session_id)
+            ).scalar_one()
+
+        else:
+            existing_consent = connection.execute(
+                update(sessions)
+                .where(sessions.c.session_id == session_id)
+                .values(last_active_at=func.now())
+                .returning(sessions.c.storage_consent)
+            ).scalar_one_or_none()
+
+            if existing_consent is None:
+                raise SessionNotFoundError()
+
+            storage_consent = existing_consent and storage_consent
 
         interaction_id = connection.execute(
             interactions.insert()
@@ -50,3 +69,40 @@ def save_interaction(
         ).scalar_one()
 
     return session_id, interaction_id
+
+
+def save_feedback(
+    *,
+    session_id: UUID,
+    interaction_id: UUID,
+    rating: int,
+) -> bool:
+
+    engine = get_engine()
+
+    with engine.begin() as connection:
+        existing_interaction = connection.execute(
+            select(interactions.c.interaction_id)
+            .where(
+                interactions.c.interaction_id == interaction_id,
+                interactions.c.session_id == session_id,
+            )
+            .with_for_update()
+        ).scalar_one_or_none()
+
+        if existing_interaction is None:
+            return False
+
+        statement = insert(feedback).values(
+            interaction_id=interaction_id,
+            rating=rating,
+        )
+
+        statement = statement.on_conflict_do_update(
+            index_elements=[feedback.c.interaction_id],
+            set_={"rating": rating},
+        )
+
+        connection.execute(statement)
+
+    return True
