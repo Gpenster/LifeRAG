@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     # OpenAI configuration
     openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-4.1-nano"
+    openai_model: str = "gpt-5.6-luna"
 
     # Retrieval configuration
     embedding_model: str = "all-MiniLM-L6-v2"

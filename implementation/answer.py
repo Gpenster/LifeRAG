@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 MODEL = os.getenv(
     "OPENAI_MODEL",
-    "gpt-4.1-nano",
+    "gpt-5.6-luna",
 )
 
 DB_NAME = os.getenv(
