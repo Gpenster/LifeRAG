@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -12,6 +14,8 @@ class ChatRequest(BaseModel):
         max_length=1500,
     )
 
+    storage_consent: bool = False
+
 
 class Source(BaseModel):
     source_file: str
@@ -21,3 +25,5 @@ class Source(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     sources: list[Source]
+    session_id: UUID | None = None
+    interaction_id: UUID | None = None

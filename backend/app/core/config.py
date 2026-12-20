@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # Database configuration
     database_url: SecretStr | None = None
 
+    # Development and storage configuration
+    mock_chat: bool = False
+    database_enabled: bool = False
+
     @field_validator("chroma_db_dir", "knowledge_base_dir")
     @classmethod
     def resolve_project_paths(cls, value: Path) -> Path:
