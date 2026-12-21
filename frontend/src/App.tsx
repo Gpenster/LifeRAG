@@ -279,6 +279,23 @@ function App() {
           </div>
         )}
 
+        {messages.length === 0 && (
+          <label className="storage-consent">
+            <input
+              type="checkbox"
+              checked={storageConsent}
+              onChange={(event) =>
+                setStorageConsent(event.target.checked)
+              }
+            />
+
+            <span>
+              Allow George to save this conversation to improve
+              the assistant. Optional.
+            </span>
+          </label>
+        )}
+
         <form className="question-form" onSubmit={handleSubmit}>
           <input
             type="text"
@@ -299,8 +316,12 @@ function App() {
         </form>
 
         <p className="disclaimer">
-          AI-generated answers may contain inaccuracies.
-          Please avoid sharing confidential information.
+          <p className="disclaimer">
+            AI-generated answers may contain inaccuracies.
+            Basic usage metrics and submitted ratings are recorded.
+            Conversation text is saved in the application database
+            only if you opt in. Please avoid sharing confidential information.
+          </p>
         </p>
       </section>
 

@@ -1,0 +1,128 @@
+name: liferag-local
+
+services:
+
+  postgres:
+    image: postgres:18
+
+    env_file:
+      - .env.db
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+    restart: unless-stopped
+
+
+  migrate:
+    image: liferag-api:local
+
+    build:
+      context: ./backend
+
+    env_file:
+      - .env.db
+
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+
+    command: ["alembic", "upgrade", "head"]
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    restart: "no"
+
+
+  api:
+    image: liferag-api:local
+
+    build:
+      context: ./backend
+
+    env_file:
+      - .env.db
+
+    environment:
+      APP_ENV: development
+      MOCK_CHAT: "true"
+      DATABASE_ENABLED: "true"
+      LOG_LEVEL: INFO
+
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
+
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+
+      CHROMA_DB_DIR: /data/chroma
+      HF_HOME: /models
+
+    volumes:
+      - chroma_data:/data/chroma
+      - model_cache:/models
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+    restart: unless-stopped
+
+
+  web:
+    image: liferag-web:local
+
+    build:
+      context: ./frontend
+
+    ports:
+      - "127.0.0.1:8080:80"
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q --spider http://127.0.0.1/ || exit 1"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+
+volumes:
+  postgres_data:
+  chroma_data:
+  model_cache:
