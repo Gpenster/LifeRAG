@@ -223,7 +223,7 @@ def get_vectorstore() -> Chroma:
 # system prompt's context-only rules, not by temperature, so a moderate
 # value here just gives the character room to come through. Query
 # rewriting has no personality to express, so it passes temperature=0.
-def get_llm(temperature: float = 0.6) -> ChatOpenAI:
+def get_llm(temperature: float = 0.0) -> ChatOpenAI:
     if not settings.openai_api_key:
         raise RuntimeError("OpenAI API key is missing")
 
